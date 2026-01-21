@@ -1,0 +1,166 @@
+﻿@page "/clientes"
+@inject HttpClient Http
+@inject IJSRuntime JSRuntime
+<h2 class="page-title">Clientes</h2>
+
+@if (!string.IsNullOrEmpty(mensaje))
+{
+    <div class="alert @(esError ? "alert-error" : "alert-success")">
+        @mensaje
+    </div>
+}
+
+<div class="card">
+    <button class="btn btn-secondary" @onclick="MostrarFormulario">
+        + Nuevo Cliente
+    </button>
+</div>
+
+@if (mostrandoFormulario)
+{
+    <div class="card">
+        <input class="input" placeholder="Nombre" @bind="nuevoCliente.Nombre" />
+        <input class="input" placeholder="Teléfono" @bind="nuevoCliente.Telefono" />
+        <textarea class="input" placeholder="Observaciones" @bind="nuevoCliente.Observaciones"></textarea>
+
+        <div style="margin-top:10px">
+            <button class="btn btn-primary" @onclick="Guardar">
+                @(editando ? "Actualizar" : "Guardar")
+            </button>
+        <button class="btn btn-danger" @onclick="CancelarFormulario">Cancelar</button>
+    </div>
+    </div>
+}
+  <div class="card">
+<table class="table">
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Nombre</th>
+            <th>Teléfono</th>
+            <th>Observaciones</th>
+            <th>Acciones</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var c in clientes)
+        {
+            <tr>
+                <td>@c.ID</td>
+                <td>@c.Nombre</td>
+                <td>@c.Telefono</td>
+                <td>@c.Observaciones</td>
+                    <td>
+                        <button class="btn btn-secondary" @onclick="() => Editar(c)">Editar</button>
+
+                        <button class="btn btn-danger" @onclick="() => Eliminar(c.ID)">Eliminar</button>
+                    </td>
+            </tr>
+        }
+    </tbody>
+</table>
+</div>
+
+@code {
+    List<ClienteDto> clientes = new();
+    ClienteDto nuevoCliente = new();
+    bool mostrandoFormulario = false;
+
+    string mensaje;
+    bool esError;
+
+    bool editando = false;
+    int idEditando = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarClientes();
+    }
+
+    async Task CargarClientes()
+    {
+        clientes = await Http.GetFromJsonAsync<List<ClienteDto>>("api/Clientes");
+    }
+
+    void MostrarFormulario() => mostrandoFormulario = true;
+    void CancelarFormulario() => mostrandoFormulario = false;
+
+    async Task Guardar()
+    {
+        HttpResponseMessage response;
+
+        if (editando)
+        {
+            response = await Http.PutAsJsonAsync($"api/Clientes/{idEditando}", nuevoCliente);
+        }
+        else
+        {
+            response = await Http.PostAsJsonAsync("api/Clientes", nuevoCliente);
+        }
+
+        if (response.IsSuccessStatusCode)
+        {
+            mensaje = editando
+                ? "Cliente actualizado correctamente"
+                : "Cliente creado correctamente";
+
+            esError = false;
+
+            await CargarClientes();
+            nuevoCliente = new ClienteDto();
+            mostrandoFormulario = false;
+            editando = false;
+        }
+        else
+        {
+            mensaje = "Error al guardar el cliente";
+            esError = true;
+        }
+    }
+    async Task Eliminar(int id)
+    {
+        var confirmar = await JSRuntime.InvokeAsync<bool>(
+            "confirm",
+            new object[] { "¿Seguro que deseas eliminar este cliente?" }
+        );
+
+        if (!confirmar) return;
+
+        var response = await Http.DeleteAsync($"api/Clientes/{id}");
+
+        if (response.IsSuccessStatusCode)
+        {
+            mensaje = "Cliente eliminado correctamente";
+            esError = false;
+            await CargarClientes();
+        }
+        else
+        {
+            mensaje = "Error al eliminar el cliente";
+            esError = true;
+        }
+    }
+
+    void Editar(ClienteDto cliente)
+    {
+        nuevoCliente = new ClienteDto
+            {
+                ID = cliente.ID,
+                Nombre = cliente.Nombre,
+                Telefono = cliente.Telefono,
+                Observaciones = cliente.Observaciones
+            };
+
+        idEditando = cliente.ID;
+        editando = true;
+        mostrandoFormulario = true;
+    }
+
+    class ClienteDto
+    {
+        public int ID { get; set; }
+        public string Nombre { get; set; }
+        public string Telefono { get; set; }
+        public string Observaciones { get; set; }
+    }
+}

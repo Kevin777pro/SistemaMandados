@@ -1,0 +1,104 @@
+﻿@page "/motorizados"
+@inject HttpClient Http
+
+<h2 class="page-title">Motorizados</h2>
+
+@if (!string.IsNullOrEmpty(mensaje))
+{
+    <div class="alert @(esError ? "alert-error" : "alert-success")">
+        @mensaje
+    </div>
+}
+
+<div style="margin-top:10px" class="card">
+    <button class="btn btn-primary" @onclick="MostrarFormulario">
+        + Nuevo Motorizado
+    </button>
+</div>
+
+@if (mostrandoFormulario)
+{
+    <div class="card">
+        <input class="input" placeholder="Nombre" @bind="nuevoMotorizado.Nombre" />
+        <input class="input" placeholder="Teléfono" @bind="nuevoMotorizado.Telefono" />
+        <input class="input" placeholder="Estado" @bind="nuevoMotorizado.Estado" />
+
+        <div style="margin-top:10px">
+        <button class="btn btn-primary" @onclick="CrearMotorizado">Guardar</button>
+        <button class="btn btn-danger" @onclick="CancelarFormulario">Cancelar</button>
+        </div>
+    </div>
+}
+<div class="card">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Nombre</th>
+                <th>Teléfono</th>
+                <th>Estado</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var m in motorizados)
+            {
+                <tr>
+                    <td>@m.Id</td>
+                    <td>@m.Nombre</td>
+                    <td>@m.Telefono</td>
+                    <td>@m.Estado</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+
+@code {
+    List<MotorizadoDto> motorizados = new();
+    MotorizadoDto nuevoMotorizado = new();
+    bool mostrandoFormulario = false;
+
+    string mensaje;
+    bool esError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarMotorizados();
+    }
+
+    async Task CargarMotorizados()
+    {
+        motorizados = await Http.GetFromJsonAsync<List<MotorizadoDto>>("api/Motorizados");
+    }
+
+    void MostrarFormulario() => mostrandoFormulario = true;
+    void CancelarFormulario() => mostrandoFormulario = false;
+
+    async Task CrearMotorizado()
+    {
+        var response = await Http.PostAsJsonAsync("api/Motorizados", nuevoMotorizado);
+
+        if (response.IsSuccessStatusCode)
+        {
+            mensaje = "Motorizado creado correctamente.";
+            esError = false;
+            await CargarMotorizados();
+            nuevoMotorizado = new MotorizadoDto();
+            mostrandoFormulario = false;
+        }
+        else
+        {
+            mensaje = "Error al crear el motorizado.";
+            esError = true;
+        }
+    }
+
+    class MotorizadoDto
+    {
+        public int Id { get; set; }
+        public string Nombre { get; set; }
+        public string Telefono { get; set; }
+        public string Estado { get; set; }
+    }
+}

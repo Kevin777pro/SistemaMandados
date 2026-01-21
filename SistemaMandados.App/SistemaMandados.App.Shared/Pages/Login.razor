@@ -1,0 +1,61 @@
+﻿@page "/"
+@using SistemaMandados.App.Shared.Layout
+@layout EmptyLayout
+@inject HttpClient Http
+@inject NavigationManager Nav
+
+
+<div class="login-container">
+    <div class="login-card">
+        <h2>Iniciar Sesión</h2>
+
+        <div class="form-group">
+            <label>Usuario</label>
+            <input @bind="login.NombreUsuario" placeholder="Ingrese su usuario" />
+        </div>
+
+        <div class="form-group">
+            <label>Contraseña</label>
+            <input type="password" @bind="login.Password" placeholder="Ingrese su contraseña" />
+        </div>
+
+        <button class="btn-primary" @onclick="IniciarSesion">Entrar</button>
+
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <div class="error-message">
+                @mensajeError
+            </div>
+        }
+    </div>
+</div>
+
+
+
+@code {
+    LoginDto login = new();
+    string mensajeError;
+
+    async Task IniciarSesion()
+    {
+        mensajeError = ""; // limpiamos antes de intentar loguear
+
+        var response = await Http.PostAsJsonAsync("https://localhost:7280/api/Usuarios/login", login);
+
+        if (response.IsSuccessStatusCode)
+        {
+            Nav.NavigateTo("/dashboard");
+        }
+        else
+        {
+            mensajeError = "Usuario o contraseña incorrecta";
+        }
+    }
+
+    class LoginDto
+    {
+        public string NombreUsuario { get; set; }
+        public string Password { get; set; }
+    }
+}
+

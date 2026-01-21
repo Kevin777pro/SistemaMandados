@@ -1,0 +1,32 @@
+﻿@inject NavigationManager NavigationManager
+
+@inherits LayoutComponentBase
+
+<div class="app-container">
+    <div class="sidebar">
+        <h2>Velozy Motos</h2>
+
+        <nav>
+            <a href="/dashboard">Inicio</a>
+            <a href="/mandados">Mandados</a>
+            <a href="/motorizados">Motorizados</a>
+            <a href="/motos">Motos</a>
+            <a href="/clientes">Clientes</a>
+            <a href="/usuarios">Usuarios</a>
+            <a @onclick="CerrarSesion" style="cursor:pointer;color:red">Cerrar sesión</a>
+        </nav>
+    </div>
+
+    <div class="main-content">
+        @Body
+    </div>
+</div>
+
+@code {
+    void CerrarSesion()
+    {
+        // Solo navegamos al login
+        // Luego haremos la limpieza de sesión por servicio
+        NavigationManager.NavigateTo("/");
+    }
+}

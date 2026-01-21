@@ -1,0 +1,151 @@
+﻿@page "/mandados"
+@inject HttpClient Http
+
+<h1>Gestión de Mandados</h1>
+
+<Alert Message="mensaje" IsError="esError" />
+
+<div class="card">
+    <button class="btn btn-primary" @onclick="MostrarFormulario">
+        + Nuevo Mandado
+    </button>
+</div>
+
+@if (mostrandoFormulario)
+{
+    <div class="card">
+        <h3>Crear Mandado</h3>
+
+        <input class="input" placeholder="Nombre Cliente" @bind="nuevoMandado.NombreCliente" />
+        <input class="input" placeholder="Dirección" @bind="nuevoMandado.Direccion" />
+        <input class="input" placeholder="Concepto" @bind="nuevoMandado.Concepto" />
+        <input class="input" type="number" placeholder="Precio" @bind="nuevoMandado.Precio" />
+
+        <select class="input" @bind="nuevoMandado.IDMotorizado">
+            <option value="">Seleccione Motorizado</option>
+            @foreach (var m in motorizados)
+            {
+                <option value="@m.ID">@m.Nombre</option>
+            }
+        </select>
+
+        <select class="input" @bind="nuevoMandado.IDMoto">
+            <option value="">Seleccione Moto</option>
+            @foreach (var m in motos)
+            {
+                <option value="@m.ID">@m.Chasis - @m.Color</option>
+            }
+        </select>
+
+        <div style="margin-top:10px">
+            <button class="btn btn-secondary" @onclick="CrearMandado">Guardar</button>
+            <button class="btn btn-danger" @onclick="CancelarFormulario">Cancelar</button>
+        </div>
+    </div>
+}
+
+<div class="card">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Cliente</th>
+                <th>Dirección</th>
+                <th>Concepto</th>
+                <th>Precio</th>
+                <th>Motorizado</th>
+                <th>Moto</th>
+                <th>Estado</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var mandado in mandados)
+            {
+                <tr>
+                    <td>@mandado.ID</td>
+                    <td>@mandado.NombreCliente</td>
+                    <td>@mandado.Direccion</td>
+                    <td>@mandado.Concepto</td>
+                    <td>@mandado.Precio</td>
+                    <td>@mandado.Motorizado?.Nombre</td>
+                    <td>@mandado.Moto?.Chasis</td>
+                    <td>@mandado.Estado</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    List<MandadoDto> mandados = new();
+    List<MotorizadoDto> motorizados = new();
+    List<MotoDto> motos = new();
+
+    bool mostrandoFormulario = false;
+
+    MandadoDto nuevoMandado = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarMandados();
+        await CargarMotorizados();
+        await CargarMotos();
+    }
+
+    async Task CargarMandados()
+    {
+        mandados = await Http.GetFromJsonAsync<List<MandadoDto>>("api/Mandados");
+    }
+
+    async Task CargarMotorizados()
+    {
+        motorizados = await Http.GetFromJsonAsync<List<MotorizadoDto>>("api/Motorizados");
+    }
+
+    async Task CargarMotos()
+    {
+        motos = await Http.GetFromJsonAsync<List<MotoDto>>("api/Motos");
+    }
+
+    void MostrarFormulario() => mostrandoFormulario = true;
+    void CancelarFormulario() => mostrandoFormulario = false;
+
+    async Task CrearMandado()
+    {
+        var response = await Http.PostAsJsonAsync("api/Mandados", nuevoMandado);
+        if (response.IsSuccessStatusCode)
+        {
+            await CargarMandados();
+            nuevoMandado = new MandadoDto();
+            mostrandoFormulario = false;
+        }
+    }
+
+    class MandadoDto
+    {
+        public int ID { get; set; }
+        public string NombreCliente { get; set; }
+        public string Direccion { get; set; }
+        public string Concepto { get; set; }
+        public decimal Precio { get; set; }
+        public int? IDMotorizado { get; set; } // antes IDConductor
+        public int? IDMoto { get; set; }
+        public string Estado { get; set; } = "Pendiente";
+
+        public MotorizadoDto Motorizado { get; set; } // antes Conductor
+        public MotoDto Moto { get; set; }
+    }
+
+    class MotorizadoDto
+    {
+        public int ID { get; set; }
+        public string Nombre { get; set; }  // coincide con lo que devuelve el endpoint
+    }
+
+    class MotoDto
+    {
+        public int ID { get; set; }
+        public string Chasis { get; set; }
+        public string Color { get; set; }
+    }
+}

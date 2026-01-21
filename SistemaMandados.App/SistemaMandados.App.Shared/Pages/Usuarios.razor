@@ -1,0 +1,183 @@
+﻿@page "/usuarios"
+@inject HttpClient Http
+@inject IJSRuntime JSRuntime
+
+
+<h1>Gestión de Usuarios</h1>
+
+<Alert Message="mensaje" IsError="esError" />
+
+<div class="card">
+    <button class="btn btn-secondary" @onclick="MostrarFormulario">
+        + Nuevo Usuario
+    </button>
+</div>
+
+@if (mostrandoFormulario)
+{
+    <div class="card">
+        <h3>Crear Usuario</h3>
+
+        <input class="input" placeholder="Nombre de usuario" @bind="nuevoUsuario.NombreUsuario" />
+        <input class="input" type="password" placeholder="Contraseña" @bind="nuevoUsuario.Password" />
+        <input class="input" placeholder="Rol" @bind="nuevoUsuario.Rol" />
+        <input class="input" placeholder="Teléfono" @bind="nuevoUsuario.Telefono" />
+        <input class="input" placeholder="Cédula" @bind="nuevoUsuario.Cedula" />
+
+        <div style="margin-top:10px">
+            <button class="btn btn-primary" @onclick="Guardar">
+                @(editando ? "Actualizar" : "Guardar")
+            </button>
+            <button class="btn btn-danger" @onclick="CancelarFormulario">Cancelar</button>
+        </div>
+    </div>
+}
+
+<div class="card">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Usuario</th>
+                <th>Rol</th>
+                <th>Teléfono</th>
+                <th>Cédula</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var u in usuarios)
+            {
+                <tr>
+                    <td>@u.ID</td>
+                    <td>@u.NombreUsuario</td>
+                    <td>@u.Rol</td>
+                    <td>@u.Telefono</td>
+                    <td>@u.Cedula</td>
+                    <td>@(u.Estado ? "Activo" : "Inactivo")</td>
+                    <td>
+                        <button class="btn btn-secondary" @onclick="() => Editar(u)">Editar</button>
+                        <button class="btn btn-danger" @onclick="() => Eliminar(u.ID)">Eliminar</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+
+@code {
+    List<UsuarioDto> usuarios = new();
+    UsuarioDto nuevoUsuario = new();
+
+    bool mostrandoFormulario = false;
+    string mensaje = "";
+    bool esError = false;
+
+
+    bool editando = false;
+    int idEditando = 0;
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarUsuarios();
+    }
+
+    async Task CargarUsuarios()
+    {
+        usuarios = await Http.GetFromJsonAsync<List<UsuarioDto>>("api/Usuarios");
+    }
+
+    void MostrarFormulario() => mostrandoFormulario = true;
+    void CancelarFormulario() => mostrandoFormulario = false;
+
+    void Editar(UsuarioDto usuario)
+    {
+        nuevoUsuario = new UsuarioDto
+    {
+        ID = usuario.ID,
+        NombreUsuario = usuario.NombreUsuario,
+        Rol = usuario.Rol,
+        Telefono = usuario.Telefono,
+        Cedula = usuario.Cedula,
+        Estado = usuario.Estado
+    };
+
+        idEditando = usuario.ID;
+        editando = true;
+        mostrandoFormulario = true;
+    }
+
+
+    async Task Guardar()
+    {
+        HttpResponseMessage response;
+
+        if (editando)
+        {
+            response = await Http.PutAsJsonAsync($"api/Usuarios/{idEditando}", nuevoUsuario);
+        }
+        else
+        {
+            response = await Http.PostAsJsonAsync("api/Usuarios", nuevoUsuario);
+        }
+
+        if (response.IsSuccessStatusCode)
+        {
+            mensaje = editando
+                ? "Usuario actualizado correctamente"
+                : "Usuario creado correctamente";
+
+            esError = false;
+
+            await CargarUsuarios();
+            nuevoUsuario = new UsuarioDto();
+            mostrandoFormulario = false;
+            editando = false;
+        }
+        else
+        {
+            mensaje = "Error al guardar el usuario";
+            esError = true;
+        }
+    }
+
+    async Task Eliminar(int id)
+    {
+        var confirmar = await JSRuntime.InvokeAsync<bool>(
+            "confirm",
+            new object[] { "¿Seguro que deseas eliminar este usuario?" }
+        );
+
+        if (!confirmar) return;
+
+        var response = await Http.DeleteAsync($"api/Usuarios/{id}");
+
+        if (response.IsSuccessStatusCode)
+        {
+            mensaje = "Usuario eliminado correctamente";
+            esError = false;
+            await CargarUsuarios();
+        }
+        else
+        {
+            mensaje = "Error al eliminar el usuario";
+            esError = true;
+        }
+    }
+
+
+
+    class UsuarioDto
+    {
+        public int ID { get; set; }
+        public string NombreUsuario { get; set; }
+        public string Password { get; set; }
+        public string Rol { get; set; }
+        public string Telefono { get; set; }
+        public string Cedula { get; set; }
+        public bool Estado { get; set; }
+    }
+}

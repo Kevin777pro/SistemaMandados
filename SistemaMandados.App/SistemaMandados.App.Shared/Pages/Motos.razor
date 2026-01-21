@@ -1,0 +1,180 @@
+﻿@page "/motos"
+@inject HttpClient Http
+@inject IJSRuntime JSRuntime
+<h1>Gestión de Motos</h1>
+
+<Alert Message="mensaje" IsError="esError" />
+
+<div class="card">
+    <button class="btn btn-secondary" @onclick="MostrarFormulario">
+        + Nueva Moto
+    </button>
+</div>
+
+@if (mostrandoFormulario)
+{
+    <div class="card">
+        <h3>Crear Moto</h3>
+
+        <input class="input" placeholder="Chasis" @bind="nuevaMoto.Chasis" />
+        <input class="input" placeholder="Placa" @bind="nuevaMoto.Placa" />
+        <input class="input" placeholder="Color" @bind="nuevaMoto.Color" />
+        <input class="input" placeholder="Marca" @bind="nuevaMoto.Marca" />
+        <input class="input" placeholder="Kilometraje Actual" type="number" @bind="nuevaMoto.KilometrajeActual" />
+        <input class="input" placeholder="Estado" @bind="nuevaMoto.Estado" />
+        <input class="input" placeholder="Modelo" @bind="nuevaMoto.Modelo" />
+
+        <div style="margin-top:10px">
+            <button class="btn btn-primary" @onclick="Guardar">
+                @(editando ? "Actualizar" : "Guardar")
+            </button>
+            <button class="btn btn-danger" @onclick="CancelarFormulario">Cancelar</button>
+        </div>
+    </div>
+}
+
+<div class="card">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Chasis</th>
+                <th>Placa</th>
+                <th>Color</th>
+                <th>Marca</th>
+                <th>Kilometraje</th>
+                <th>Estado</th>
+                <th>Modelo</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var m in motos)
+            {
+                <tr>
+                    <td>@m.Id</td>
+                    <td>@m.Chasis</td>
+                    <td>@m.Placa</td>
+                    <td>@m.Color</td>
+                    <td>@m.Marca</td>
+                    <td>@m.KilometrajeActual</td>
+                    <td>@m.Estado</td>
+                    <td>@m.Modelo</td>
+                    <td>
+                        <button class="btn btn-secondary" @onclick="() => Editar(m)">Editar</button>
+
+                        <button class="btn btn-danger" @onclick="() => Eliminar(m.Id)">Eliminar</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+
+@code {
+    List<CrearMotoDto> motos = new();
+    bool mostrandoFormulario = false;
+
+    CrearMotoDto nuevaMoto = new();
+    string mensaje = "";
+    bool esError = false;
+
+    bool editando = false;
+    int idEditando = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CargarMotos();
+    }
+
+    async Task CargarMotos()
+    {
+        motos = await Http.GetFromJsonAsync<List<CrearMotoDto>>("api/Motos");
+    }
+
+    void MostrarFormulario() => mostrandoFormulario = true;
+    void CancelarFormulario() => mostrandoFormulario = false;
+
+    async Task Guardar()
+    {
+        HttpResponseMessage response;
+
+        if (editando)
+        {
+            response = await Http.PutAsJsonAsync($"api/Motos/{idEditando}", nuevaMoto);
+        }
+        else
+        {
+            response = await Http.PostAsJsonAsync("api/Motos", nuevaMoto);
+        }
+
+        if (response.IsSuccessStatusCode)
+        {
+            mensaje = editando ? "Moto actualizada correctamente" : "Moto creada correctamente";
+            esError = false;
+
+            await CargarMotos();
+            nuevaMoto = new CrearMotoDto();
+            mostrandoFormulario = false;
+            editando = false;
+        }
+        else
+        {
+            mensaje = "Ocurrió un error al guardar la moto";
+            esError = true;
+        }
+    }
+
+    void Editar(CrearMotoDto moto)
+    {
+        nuevaMoto = new CrearMotoDto
+            {
+                Id = moto.Id,
+                Chasis = moto.Chasis,
+                Placa = moto.Placa,
+                Color = moto.Color,
+                Marca = moto.Marca,
+                KilometrajeActual = moto.KilometrajeActual,
+                Estado = moto.Estado,
+                Modelo = moto.Modelo
+            };
+
+        idEditando = moto.Id;
+        editando = true;
+        mostrandoFormulario = true;
+    }
+
+    async Task Eliminar(int id)
+    {
+        if (!await JSRuntime.InvokeAsync<bool>("confirm", new object[] { "¿Seguro que deseas eliminar este registro?" }))
+            return;
+
+        var response = await Http.DeleteAsync($"api/Motos/{id}");
+
+        if (response.IsSuccessStatusCode)
+        {
+            mensaje = "Moto eliminada correctamente";
+            esError = false;
+            await CargarMotos();
+        }
+        else
+        {
+            mensaje = "Error al eliminar la moto";
+            esError = true;
+        }
+    }
+
+
+    class CrearMotoDto
+    {
+        public int Id { get; set; }
+        public string Chasis { get; set; }
+        public string Color { get; set; }
+        public decimal KilometrajeActual { get; set; }
+        public string Estado { get; set; }
+        public string Placa { get; set; }
+        public string Marca { get; set; }
+        public string Modelo { get; set; }
+    }
+}
