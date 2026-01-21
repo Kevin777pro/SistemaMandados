@@ -1,0 +1,6 @@
+@SistemaMandados.API_HostAddress = http://localhost:5037
+
+GET {{SistemaMandados.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
