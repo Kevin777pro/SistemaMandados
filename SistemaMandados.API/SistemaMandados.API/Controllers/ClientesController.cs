@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using SistemaMandados.API.Data;
 using SistemaMandados.API.Models;
+using SistemaMandados.API.Models.DTOs;
 
 namespace SistemaMandados.API.Controllers
 {
@@ -90,19 +91,6 @@ namespace SistemaMandados.API.Controllers
         }
 
 
-        public class ClienteDto
-        {
-            public int ID { get; set; }
-            public string Nombre { get; set; }
-            public string Telefono { get; set; }
-            public string Observaciones { get; set; }
-        }
-
-        public class CrearClienteDto
-        {
-            public string Nombre { get; set; }
-            public string Telefono { get; set; }
-            public string Observaciones { get; set; }
-        }
+      
     }
 }

@@ -83,17 +83,29 @@ namespace SistemaMandados.API.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ID"));
 
+                    b.Property<int?>("ClienteID")
+                        .HasColumnType("int");
+
                     b.Property<string>("Concepto")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("Direccion")
+                    b.Property<decimal>("CostoMandado")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Destino")
                         .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Direccion")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Estado")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("FechaMandado")
+                        .HasColumnType("datetime2");
 
                     b.Property<int?>("IDMoto")
                         .HasColumnType("int");
@@ -101,14 +113,12 @@ namespace SistemaMandados.API.Migrations
                     b.Property<int?>("IDMotorizado")
                         .HasColumnType("int");
 
-                    b.Property<string>("NombreCliente")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<decimal>("Precio")
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("ID");
+
+                    b.HasIndex("ClienteID");
 
                     b.HasIndex("IDMoto");
 
@@ -220,6 +230,10 @@ namespace SistemaMandados.API.Migrations
 
             modelBuilder.Entity("SistemaMandados.API.Models.Mandado", b =>
                 {
+                    b.HasOne("SistemaMandados.API.Models.Cliente", "Cliente")
+                        .WithMany()
+                        .HasForeignKey("ClienteID");
+
                     b.HasOne("SistemaMandados.API.Models.Moto", "Moto")
                         .WithMany("Mandados")
                         .HasForeignKey("IDMoto")
@@ -229,6 +243,8 @@ namespace SistemaMandados.API.Migrations
                         .WithMany("Mandados")
                         .HasForeignKey("IDMotorizado")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Cliente");
 
                     b.Navigation("Moto");
 

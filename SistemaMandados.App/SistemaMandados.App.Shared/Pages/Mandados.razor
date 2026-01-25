@@ -1,12 +1,12 @@
 ﻿@page "/mandados"
 @inject HttpClient Http
-
+@inject IJSRuntime JSRuntime
 <h1>Gestión de Mandados</h1>
 
 <Alert Message="mensaje" IsError="esError" />
 
 <div class="card">
-    <button class="btn btn-primary" @onclick="MostrarFormulario">
+    <button class="btn btn-secondary" @onclick="MostrarFormulario">
         + Nuevo Mandado
     </button>
 </div>
@@ -16,8 +16,23 @@
     <div class="card">
         <h3>Crear Mandado</h3>
 
-        <input class="input" placeholder="Nombre Cliente" @bind="nuevoMandado.NombreCliente" />
-        <input class="input" placeholder="Dirección" @bind="nuevoMandado.Direccion" />
+        <input class="input" placeholder="Nombre Cliente" @bind="nuevoMandado.IDCliente" />
+
+        <select @bind="nuevoMandado.IDCliente">
+            <option value="">Seleccione Cliente</option>
+            @foreach (var c in clientes)
+            {
+                <option value="@c.ID">@c.Nombre</option>
+            }
+        </select>
+        <select class ="input" placeholder="Dirección" @bind ="nuevoMandado.Direccion">
+        <option value="">Seleccione Dirección</option>
+            <option value="">BDF</option>
+            <option value="">Casa Pella</option>
+            <option value="">Moto Plaza</option>
+            <option value="">Otro...</option>
+         </select>
+
         <input class="input" placeholder="Concepto" @bind="nuevoMandado.Concepto" />
         <input class="input" type="number" placeholder="Precio" @bind="nuevoMandado.Precio" />
 
@@ -33,12 +48,14 @@
             <option value="">Seleccione Moto</option>
             @foreach (var m in motos)
             {
-                <option value="@m.ID">@m.Chasis - @m.Color</option>
+                <option value="@m.ID">@m.Marca - @m.Modelo - @m.Color </option>
             }
         </select>
 
         <div style="margin-top:10px">
-            <button class="btn btn-secondary" @onclick="CrearMandado">Guardar</button>
+            <button class="btn btn-secondary" @onclick="Guardar">
+                @(editando ? "Actualizar" : "Guardar")
+            </button>
             <button class="btn btn-danger" @onclick="CancelarFormulario">Cancelar</button>
         </div>
     </div>
@@ -56,6 +73,7 @@
                 <th>Motorizado</th>
                 <th>Moto</th>
                 <th>Estado</th>
+                <th>Acciones</th>
             </tr>
         </thead>
         <tbody>
@@ -63,13 +81,17 @@
             {
                 <tr>
                     <td>@mandado.ID</td>
-                    <td>@mandado.NombreCliente</td>
+                    <td>@mandado.Cliente?.Nombre</td>
                     <td>@mandado.Direccion</td>
                     <td>@mandado.Concepto</td>
                     <td>@mandado.Precio</td>
                     <td>@mandado.Motorizado?.Nombre</td>
                     <td>@mandado.Moto?.Chasis</td>
                     <td>@mandado.Estado</td>
+                    <td>
+                        <button class="btn btn-secondary" @onclick="() => Editar(mandado)">Editar</button>
+                        <button class="btn btn-danger" @onclick="() => Eliminar(mandado.ID)">Eliminar</button>
+                    </td>
                 </tr>
             }
         </tbody>
@@ -80,16 +102,24 @@
     List<MandadoDto> mandados = new();
     List<MotorizadoDto> motorizados = new();
     List<MotoDto> motos = new();
+    List<ClienteDto> clientes = new();
 
     bool mostrandoFormulario = false;
 
     MandadoDto nuevoMandado = new();
+
+    bool editando = false;
+    int idEditando = 0;
+    string mensaje;
+    bool esError = false;
+
 
     protected override async Task OnInitializedAsync()
     {
         await CargarMandados();
         await CargarMotorizados();
         await CargarMotos();
+        await CargarClientes();
     }
 
     async Task CargarMandados()
@@ -110,36 +140,113 @@
     void MostrarFormulario() => mostrandoFormulario = true;
     void CancelarFormulario() => mostrandoFormulario = false;
 
-    async Task CrearMandado()
+    async Task Guardar()
     {
-        var response = await Http.PostAsJsonAsync("api/Mandados", nuevoMandado);
+        HttpResponseMessage response;
+
+        if (editando)
+        {
+            response = await Http.PutAsJsonAsync($"api/Mandados/{idEditando}", nuevoMandado);
+        }
+        else
+        {
+            response = await Http.PostAsJsonAsync("api/Mandados", nuevoMandado);
+        }
+
         if (response.IsSuccessStatusCode)
         {
+            mensaje = editando ? "Mandado actualizado correctamente" : "Mandado creado correctamente";
+            esError = false;
+
             await CargarMandados();
             nuevoMandado = new MandadoDto();
             mostrandoFormulario = false;
+            editando = false;
+        }
+        else
+        {
+            mensaje = "Error al guardar el Mandado";
+            esError = true;
         }
     }
 
+
+    void Editar(MandadoDto mandado)
+    {
+        nuevoMandado = new MandadoDto
+        {
+            ID = mandado.ID,
+            IDCliente = mandado.IDCliente,
+            Direccion = mandado.Direccion,
+            Concepto = mandado.Concepto,
+            Precio = mandado.Precio,
+            IDMotorizado = mandado.IDMotorizado,
+            IDMoto = mandado.IDMoto,
+            Estado = mandado.Estado
+
+        };
+
+        idEditando = mandado.ID;
+        editando = true;
+        mostrandoFormulario = true;
+    }
+
+     async Task Eliminar(int id)
+    {
+        var confirmar = await JSRuntime.InvokeAsync<bool>(
+            "confirm",
+            new object[] { "¿Seguro que deseas eliminar este Mandado?" }
+        );
+
+        if (!confirmar) return;
+
+        var response = await Http.DeleteAsync($"api/Mandados/{id}");
+
+        if (response.IsSuccessStatusCode)
+        {
+            mensaje = "Mandado eliminado correctamente";
+            esError = false;
+            await CargarMandados();
+        }
+        else
+        {
+            mensaje = "Error al eliminar el Mandado";
+            esError = true;
+        }
+    }
+    async Task CargarClientes()
+    {
+        clientes = await Http.GetFromJsonAsync<List<ClienteDto>>("api/Clientes");
+    }
+
+
     class MandadoDto
     {
-        public int ID { get; set; }
-        public string NombreCliente { get; set; }
+        public int ID { get; set; }     
         public string Direccion { get; set; }
         public string Concepto { get; set; }
         public decimal Precio { get; set; }
-        public int? IDMotorizado { get; set; } // antes IDConductor
+        public int? IDMotorizado { get; set; }
         public int? IDMoto { get; set; }
+        public decimal CostoMandado { get; set; }
         public string Estado { get; set; } = "Pendiente";
-
-        public MotorizadoDto Motorizado { get; set; } // antes Conductor
+        public int? IDCliente { get; set; }
+        public ClienteDto Cliente { get; set; }
+        public MotorizadoDto Motorizado { get; set; } 
         public MotoDto Moto { get; set; }
     }
 
     class MotorizadoDto
     {
         public int ID { get; set; }
-        public string Nombre { get; set; }  // coincide con lo que devuelve el endpoint
+        public string Nombre { get; set; }  
+    }
+    class ClienteDto
+    {
+        public int ID { get; set; }
+        public string Nombre { get; set; }
+        public string Telefono { get; set; }
+        public string Observaciones { get; set; }
     }
 
     class MotoDto
@@ -147,5 +254,7 @@
         public int ID { get; set; }
         public string Chasis { get; set; }
         public string Color { get; set; }
+        public string Marca { get; set; }
+        public string Modelo { get; set; }
     }
 }

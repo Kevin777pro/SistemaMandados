@@ -1,6 +1,6 @@
 ﻿@page "/motorizados"
 @inject HttpClient Http
-
+@inject IJSRuntime JSRuntime
 <h2 class="page-title">Motorizados</h2>
 
 @if (!string.IsNullOrEmpty(mensaje))
@@ -11,7 +11,7 @@
 }
 
 <div style="margin-top:10px" class="card">
-    <button class="btn btn-primary" @onclick="MostrarFormulario">
+    <button class="btn btn-secondary" @onclick="MostrarFormulario">
         + Nuevo Motorizado
     </button>
 </div>
@@ -24,8 +24,10 @@
         <input class="input" placeholder="Estado" @bind="nuevoMotorizado.Estado" />
 
         <div style="margin-top:10px">
-        <button class="btn btn-primary" @onclick="CrearMotorizado">Guardar</button>
-        <button class="btn btn-danger" @onclick="CancelarFormulario">Cancelar</button>
+            <button class="btn btn-secondary" @onclick="Guardar">
+                @(editando ? "Actualizar" : "Guardar")
+            </button>
+            <button class="btn btn-danger" @onclick="CancelarFormulario">Cancelar</button>
         </div>
     </div>
 }
@@ -37,6 +39,7 @@
                 <th>Nombre</th>
                 <th>Teléfono</th>
                 <th>Estado</th>
+                <th>Acciones</th>
             </tr>
         </thead>
         <tbody>
@@ -47,6 +50,11 @@
                     <td>@m.Nombre</td>
                     <td>@m.Telefono</td>
                     <td>@m.Estado</td>
+                    <td>
+                        <button class="btn btn-secondary" @onclick="() => Editar(m)">Editar</button>
+
+                        <button class="btn btn-danger" @onclick="() => Eliminar(m.Id)">Eliminar</button>
+                    </td>
                 </tr>
             }
         </tbody>
@@ -62,6 +70,9 @@
     string mensaje;
     bool esError;
 
+    bool editando = false;
+    int idEditando = 0;
+
     protected override async Task OnInitializedAsync()
     {
         await CargarMotorizados();
@@ -75,21 +86,67 @@
     void MostrarFormulario() => mostrandoFormulario = true;
     void CancelarFormulario() => mostrandoFormulario = false;
 
-    async Task CrearMotorizado()
+    async Task Guardar()
     {
-        var response = await Http.PostAsJsonAsync("api/Motorizados", nuevoMotorizado);
+        HttpResponseMessage response;
 
-        if (response.IsSuccessStatusCode)
+        if (editando)
         {
-            mensaje = "Motorizado creado correctamente.";
-            esError = false;
-            await CargarMotorizados();
-            nuevoMotorizado = new MotorizadoDto();
-            mostrandoFormulario = false;
+            response = await Http.PutAsJsonAsync($"api/Motorizados/{idEditando}", nuevoMotorizado);
         }
         else
         {
-            mensaje = "Error al crear el motorizado.";
+            response = await Http.PostAsJsonAsync("api/Motorizados", nuevoMotorizado);
+        }
+
+        if (response.IsSuccessStatusCode)
+        {
+            mensaje = editando ? "Motorizado actualizado correctamente" : "Motorizado creado correctamente";
+            esError = false;
+
+            await CargarMotorizados();
+            nuevoMotorizado = new MotorizadoDto();
+            mostrandoFormulario = false;
+            editando = false;
+        }
+        else
+        {
+            mensaje = "Ocurrió un error al guardar el motorizado";
+            esError = true;
+        }
+    }
+
+    void Editar(MotorizadoDto motorizado)
+    {
+        nuevoMotorizado = new MotorizadoDto
+        {
+            Id = motorizado.Id,
+            Nombre = motorizado.Nombre,
+            Telefono = motorizado.Telefono,
+            Estado = motorizado.Estado         
+        };
+
+        idEditando = motorizado.Id;
+        editando = true;
+        mostrandoFormulario = true;
+    }
+
+    async Task Eliminar(int id)
+    {
+        if (!await JSRuntime.InvokeAsync<bool>("confirm", new object[] { "¿Seguro que deseas eliminar este registro?" }))
+            return;
+
+        var response = await Http.DeleteAsync($"api/Motorizados/{id}");
+
+        if (response.IsSuccessStatusCode)
+        {
+            mensaje = "Moto eliminada correctamente";
+            esError = false;
+            await CargarMotorizados();
+        }
+        else
+        {
+            mensaje = "Error al eliminar la moto";
             esError = true;
         }
     }

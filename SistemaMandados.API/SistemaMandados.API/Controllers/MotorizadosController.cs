@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using SistemaMandados.API.Data;
 using SistemaMandados.API.Models;
+using static SistemaMandados.API.Controllers.MotosController;
 
 namespace SistemaMandados.API.Controllers
 {
@@ -48,23 +49,20 @@ namespace SistemaMandados.API.Controllers
             return Ok(motorizado);
         }
 
+
         [HttpPut("{id}")]
-        public async Task<IActionResult> PutMotorizado(int id, Motorizado motorizado)
+        public async Task<IActionResult> PutMotorizado(int id, CrearMotorizadoDto dto)
         {
-            if (id != motorizado.Id) return BadRequest();
-            _context.Entry(motorizado).State = EntityState.Modified;
+            var motorizado = await _context.Motorizados.FindAsync(id);
+            if (motorizado == null) return NotFound();
 
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!_context.Motorizados.Any(e => e.Id == id)) return NotFound();
-                else throw;
-            }
+            motorizado.Nombre = dto.Nombre;
+            motorizado.Telefono = dto.Telefono;     
+            motorizado.Estado = dto.Estado;
+          
 
-            return NoContent();
+            await _context.SaveChangesAsync();
+            return Ok(motorizado);
         }
 
         [HttpDelete("{id}")]

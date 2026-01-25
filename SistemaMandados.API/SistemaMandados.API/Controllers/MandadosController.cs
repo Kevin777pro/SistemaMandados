@@ -2,6 +2,8 @@
 using Microsoft.EntityFrameworkCore;
 using SistemaMandados.API.Data;
 using SistemaMandados.API.Models;
+using SistemaMandados.API.Models.DTOs;
+using static SistemaMandados.API.Controllers.MotorizadosController;
 
 namespace SistemaMandados.API.Controllers
 {
@@ -23,17 +25,36 @@ namespace SistemaMandados.API.Controllers
             var mandados = await _context.Mandados
                 .Include(m => m.Motorizado)
                 .Include(m => m.Moto)
-                .Select(m => new MandadoDto
-                {
-                    ID = m.ID,
-                    NombreCliente = m.NombreCliente,
-                    Direccion = m.Direccion,
-                    Concepto = m.Concepto,
-                    Precio = m.Precio,
-                    Estado = m.Estado,
-                    Motorizado = m.Motorizado != null ? new MotorizadoDto { IDMotorizado = m.Motorizado.Id, Nombre = m.Motorizado.Nombre } : null,
-                    Moto = m.Moto != null ? new MotoDto { IDMoto = m.Moto.Id, Chasis = m.Moto.Chasis, Color = m.Moto.Color } : null
-                })
+                .Include(m => m.Cliente)
+               .Select(m => new MandadoDto
+               {
+                   ID = m.ID,
+                   ClienteID = m.ClienteID,
+                   Direccion = m.Direccion,
+                   Concepto = m.Concepto,
+                   Precio = m.Precio,
+                   CostoMandado = m.CostoMandado,
+                   FechaMandado = m.FechaMandado,
+                   Estado = m.Estado,
+                   Cliente = m.Cliente != null ? new ClienteDto
+                   {
+                       ID = m.Cliente.ID,
+                       Nombre = m.Cliente.Nombre,
+                       Telefono = m.Cliente.Telefono,
+                       Observaciones = m.Cliente.Observaciones
+                   } : null,
+                   Motorizado = m.Motorizado != null ? new MotorizadoDto
+                   {
+                       Id = m.Motorizado.Id,
+                       Nombre = m.Motorizado.Nombre
+                   } : null,
+                   Moto = m.Moto != null ? new MotoDto
+                   {
+                       Id = m.Moto.Id,
+                       Chasis = m.Moto.Chasis,
+                       Color = m.Moto.Color
+                   } : null
+               })
                 .ToListAsync();
 
             return mandados;
@@ -46,17 +67,36 @@ namespace SistemaMandados.API.Controllers
             var mandado = await _context.Mandados
                 .Include(m => m.Motorizado)
                 .Include(m => m.Moto)
+                .Include(m => m.Cliente)
                 .Where(m => m.ID == id)
                 .Select(m => new MandadoDto
                 {
                     ID = m.ID,
-                    NombreCliente = m.NombreCliente,
+                    ClienteID = m.ClienteID,
                     Direccion = m.Direccion,
                     Concepto = m.Concepto,
                     Precio = m.Precio,
+                    CostoMandado = m.CostoMandado,
+                    FechaMandado = m.FechaMandado,
                     Estado = m.Estado,
-                    Motorizado = m.Motorizado != null ? new MotorizadoDto { IDMotorizado = m.Motorizado.Id, Nombre = m.Motorizado.Nombre } : null,
-                    Moto = m.Moto != null ? new MotoDto { IDMoto = m.Moto.Id, Chasis = m.Moto.Chasis, Color = m.Moto.Color } : null
+                    Cliente = m.Cliente != null ? new ClienteDto
+                    {
+                        ID = m.Cliente.ID,
+                        Nombre = m.Cliente.Nombre,
+                        Telefono = m.Cliente.Telefono,
+                        Observaciones = m.Cliente.Observaciones
+                    } : null,
+                    Motorizado = m.Motorizado != null ? new MotorizadoDto
+                    {
+                        Id = m.Motorizado.Id,
+                        Nombre = m.Motorizado.Nombre
+                    } : null,
+                    Moto = m.Moto != null ? new MotoDto
+                    {
+                        Id = m.Moto.Id,
+                        Chasis = m.Moto.Chasis,
+                        Color = m.Moto.Color
+                    } : null
                 })
                 .FirstOrDefaultAsync();
 
@@ -73,12 +113,15 @@ namespace SistemaMandados.API.Controllers
         {
             var mandado = new Mandado
             {
-                NombreCliente = dto.NombreCliente,
+                Destino = dto.Destino,
                 Direccion = dto.Direccion,
                 Concepto = dto.Concepto,
                 Precio = dto.Precio,
+                CostoMandado = dto.CostoMandado,
+                ClienteID = dto.ClienteID,
                 IDMotorizado = dto.IDMotorizado,
                 IDMoto = dto.IDMoto,
+                FechaMandado = DateTime.Now,
                 Estado = "Pendiente"
             };
 
@@ -88,34 +131,27 @@ namespace SistemaMandados.API.Controllers
             return Ok(mandado);
         }
 
+
         // PUT: api/Mandados/5
         [HttpPut("{id}")]
-        public async Task<IActionResult> PutMandado(int id, Mandado mandado)
+        public async Task<IActionResult> PutMotorizado(int id, MandadoDto dto)
         {
-            if (id != mandado.ID)
-            {
-                return BadRequest();
-            }
+            var mandado = await _context.Mandados.FindAsync(id);
+            if (mandado == null) return NotFound();
 
-            _context.Entry(mandado).State = EntityState.Modified;
+            mandado.ClienteID = dto.ClienteID;
+            mandado.Direccion = dto.Direccion;      
+            mandado.Concepto = dto.Concepto;
+            mandado.Precio = dto.Precio;
+            mandado.IDMotorizado = dto.Motorizado?.Id;
+            mandado.CostoMandado = dto.CostoMandado;
+            mandado.FechaMandado = dto.FechaMandado;
+            mandado.Destino = dto.Destino;
 
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!MandadoExists(id))
-                {
-                    return NotFound();
-                }
-                else
-                {
-                    throw;
-                }
-            }
 
-            return NoContent();
+
+            await _context.SaveChangesAsync();
+            return Ok(mandado);
         }
 
         // DELETE: api/Mandados/5
@@ -140,39 +176,8 @@ namespace SistemaMandados.API.Controllers
         }
     }
 
-    // DTOs para enviar solo la info necesaria a Blazor
 
-    public class CrearMandadoDto
-    {
-        public string NombreCliente { get; set; }
-        public string Direccion { get; set; }
-        public string Concepto { get; set; }
-        public decimal Precio { get; set; }
-        public int? IDMotorizado { get; set; }
-        public int? IDMoto { get; set; }
-    }
-    public class MandadoDto
-    {
-        public int ID { get; set; }
-        public string NombreCliente { get; set; }
-        public string Direccion { get; set; }
-        public string Concepto { get; set; }
-        public decimal Precio { get; set; }
-        public string Estado { get; set; }
-        public MotorizadoDto Motorizado { get; set; }
-        public MotoDto Moto { get; set; }
-    }
 
-    public class MotorizadoDto
-    {
-        public int IDMotorizado { get; set; }
-        public string Nombre { get; set; }
-    }
 
-    public class MotoDto
-    {
-        public int IDMoto { get; set; }
-        public string Chasis { get; set; }
-        public string Color { get; set; }
-    }
+
 }
